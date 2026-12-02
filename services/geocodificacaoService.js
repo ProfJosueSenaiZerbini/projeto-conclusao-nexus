@@ -3,13 +3,107 @@ const { executarQuery } = require("../db/dbConnect");
 const esperar = ms =>
     new Promise(resolve => setTimeout(resolve, ms));
 
-// Mantém as consultas em sequência para evitar várias
-// requisições simultâneas ao serviço de geocodificação.
 let filaGeocodificacao = Promise.resolve();
+
+// Expande abreviações comuns dos endereços.
+function normalizarEndereco(endereco) {
+    return endereco
+        .replace(/^R\.\s*/i, "Rua ")
+        .replace(/^Av\.\s*/i, "Avenida ")
+        .replace(/^Al\.\s*/i, "Alameda ")
+        .replace(/^Tv\.\s*/i, "Travessa ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+async function buscarCoordenadas(local) {
+    const rua = normalizarEndereco(local.endereco || "");
+
+    // Primeira tentativa: endereço completo.
+    // Segunda tentativa: endereço sem número.
+    const consultas = [
+        [
+            rua,
+            local.bairro,
+            local.cidade,
+            local.estado,
+            "Brasil"
+        ],
+        [
+            rua.replace(/,\s*\d+.*$/, "").replace(/\s+\d+$/, ""),
+            local.bairro,
+            local.cidade,
+            local.estado,
+            "Brasil"
+        ]
+    ];
+
+    for (const partes of consultas) {
+        const endereco = partes
+            .filter(Boolean)
+            .join(", ");
+
+        const url = new URL(
+            "https://nominatim.openstreetmap.org/search"
+        );
+
+        url.searchParams.set("q", endereco);
+        url.searchParams.set("format", "jsonv2");
+        url.searchParams.set("limit", "1");
+        url.searchParams.set("countrycodes", "br");
+        url.searchParams.set("addressdetails", "1");
+
+        const resposta = await fetch(url, {
+            headers: {
+                "User-Agent": "SafeZone-TCC/1.0"
+            }
+        });
+
+        if (!resposta.ok) {
+            throw new Error(
+                `Erro Nominatim: HTTP ${resposta.status}`
+            );
+        }
+
+        const resultados = await resposta.json();
+
+        if (resultados.length > 0) {
+            const latitude = Number(resultados[0].lat);
+            const longitude = Number(resultados[0].lon);
+
+            if (
+                Number.isFinite(latitude) &&
+                Number.isFinite(longitude) &&
+                latitude >= -90 &&
+                latitude <= 90 &&
+                longitude >= -180 &&
+                longitude <= 180
+            ) {
+                return {
+                    latitude,
+                    longitude,
+                    enderecoEncontrado: resultados[0].display_name,
+                    consultaCompleta: consultas.indexOf(partes) === 0
+                };
+            }
+        }
+
+        await esperar(1100);
+    }
+
+    return null;
+}
 
 async function consultarCoordenadas(idLocalizacao) {
     const locais = await executarQuery(
-        `SELECT idLocalizacao, endereco, bairro, cidade, estado, latitude, longitude
+        `SELECT
+            idLocalizacao,
+            endereco,
+            bairro,
+            cidade,
+            estado,
+            latitude,
+            longitude
          FROM LOCALIZACAO
          WHERE idLocalizacao = ?`,
         [idLocalizacao]
@@ -21,66 +115,54 @@ async function consultarCoordenadas(idLocalizacao) {
 
     const local = locais[0];
 
-    // Se já tiver coordenadas, não consulta novamente.
-    if (local.latitude != null && local.longitude != null) {
+    if (
+        local.latitude != null &&
+        local.longitude != null
+    ) {
         return;
     }
 
-    const endereco = [
-        local.endereco,
-        local.bairro,
-        local.cidade,
-        local.estado,
-        "Brasil"
-    ].filter(Boolean).join(", ");
+    const resultado = await buscarCoordenadas(local);
 
-    const url = new URL("https://nominatim.openstreetmap.org/search");
-
-    url.searchParams.set("q", endereco);
-    url.searchParams.set("format", "json");
-    url.searchParams.set("limit", "1");
-
-    const resposta = await fetch(url, {
-        headers: {
-            "User-Agent": "Nexus-TCC/1.0"
-        }
-    });
-
-    if (!resposta.ok) {
-        throw new Error(`Falha na consulta: HTTP ${resposta.status}`);
-    }
-
-    const resultados = await resposta.json();
-
-    if (resultados.length === 0) {
-        console.log("Endereço não encontrado:", endereco);
+    if (!resultado) {
+        console.log(
+            "Endereço não encontrado:",
+            local.endereco,
+            local.cidade
+        );
         return;
     }
-
-    const latitude = Number(resultados[0].lat);
-    const longitude = Number(resultados[0].lon);
 
     await executarQuery(
         `UPDATE LOCALIZACAO
          SET latitude = ?, longitude = ?
          WHERE idLocalizacao = ?`,
-        [latitude, longitude, idLocalizacao]
+        [
+            resultado.latitude,
+            resultado.longitude,
+            idLocalizacao
+        ]
     );
 
-    console.log("Coordenadas salvas:", endereco);
+    console.log(
+        resultado.consultaCompleta
+            ? "Endereço localizado:"
+            : "Localização aproximada da rua:",
+        resultado.enderecoEncontrado
+    );
+
+    return resultado;
 }
 
 function geocodificarLocalizacao(idLocalizacao) {
     const tarefa = filaGeocodificacao.then(async () => {
         try {
-            await consultarCoordenadas(idLocalizacao);
+            return await consultarCoordenadas(idLocalizacao);
         } finally {
-            // Intervalo entre consultas ao serviço.
             await esperar(1100);
         }
     });
 
-    // Mantém a fila funcionando mesmo se uma consulta falhar.
     filaGeocodificacao = tarefa.catch(() => {});
 
     return tarefa;

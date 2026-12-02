@@ -101,7 +101,7 @@ VALUES
 
 -- CAMPINAS / bairro Centro / fiscal responsável: Mariana
 INSERT INTO LOCALIZACAO (tipo, bairro, endereco, cidade, estado)
-VALUES ('Via pública', 'Centro', 'Rua demonstrativa', 'Campinas', 'SP');
+VALUES ('Via pública', 'Centro', 'Rua Duque de Caxias, 642', 'Campinas', 'SP');
 SET @endCampinas = LAST_INSERT_ID();
 INSERT INTO DENUNCIA
 (idUsuario, titulo, tipo, descricao, dataOcorrencia, visibilidade, status, prioridade, dataAbertura, idLocalizacao, idLocalidade, fiscal_id, idOrganizacao)
@@ -110,7 +110,7 @@ VALUES
 
 -- VALINHOS / bairro Jardim Pinheiros / fiscal responsável: Roberto
 INSERT INTO LOCALIZACAO (tipo, bairro, endereco, cidade, estado)
-VALUES ('Via pública', 'Jardim Pinheiros', 'Rua demonstrativa', 'Valinhos', 'SP');
+VALUES ('Via pública', 'Jardim Pinheiros', 'R. Horácio Sales Cunha,328', 'Valinhos', 'SP');
 SET @endValinhos = LAST_INSERT_ID();
 INSERT INTO DENUNCIA
 (idUsuario, titulo, tipo, descricao, dataOcorrencia, visibilidade, status, prioridade, dataAbertura, idLocalizacao, idLocalidade, fiscal_id, idOrganizacao)
@@ -119,7 +119,7 @@ VALUES
 
 -- VINHEDO / bairro Capela / fiscal responsável: Camila
 INSERT INTO LOCALIZACAO (tipo, bairro, endereco, cidade, estado)
-VALUES ('Calçada', 'Capela', 'Avenida demonstrativa', 'Vinhedo', 'SP');
+VALUES ('Calçada', 'Capela', 'R. Guiomar Rolim Teles, 62', 'Vinhedo', 'SP');
 SET @endVinhedo = LAST_INSERT_ID();
 INSERT INTO DENUNCIA
 (idUsuario, titulo, tipo, descricao, dataOcorrencia, visibilidade, status, prioridade, dataAbertura, idLocalizacao, idLocalidade, fiscal_id, idOrganizacao)
@@ -128,7 +128,7 @@ VALUES
 
 -- SUMARÉ / bairro Nova Veneza / fiscal responsável: André
 INSERT INTO LOCALIZACAO (tipo, bairro, endereco, cidade, estado)
-VALUES ('Via pública', 'Nova Veneza', 'Rua demonstrativa', 'Sumaré', 'SP');
+VALUES ('Via pública', 'Nova Veneza', 'R. Pedro Calegari, 193', 'Sumaré', 'SP');
 SET @endSumare = LAST_INSERT_ID();
 INSERT INTO DENUNCIA
 (idUsuario, titulo, tipo, descricao, dataOcorrencia, visibilidade, status, prioridade, dataAbertura, idLocalizacao, idLocalidade, fiscal_id, idOrganizacao)
